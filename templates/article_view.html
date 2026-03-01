@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>दैनिक आकर्शण: {{ article.title }}</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: "Segoe UI", Tahoma, sans-serif;
+            background: #f5f5f5;
+            color: #222;
+            line-height: 1.6;
+        }
+
+        /* ---------- HEADER ---------- */
+        .app-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 8px 12px;
+        background: #fff;
+        border-bottom: 1px solid #ddd;
+        z-index: 100;
+        }
+
+        .app-header img {
+        max-height: 70px;
+        width: auto;
+        }
+
+        .header-actions {
+        display: flex;
+        gap: 8px;
+        }
+
+        /* ---------- ARTICLE WRAPPER ---------- */
+        .article-wrapper {
+            max-width: 900px;
+            margin: 25px auto;
+            background: #ffffff;
+            border-radius: 10px;
+            padding: 20px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.12);
+        }
+
+        .article-title {
+            font-size: 26px;
+            font-weight: 700;
+            margin-bottom: 10px;
+            color: #111;
+        }
+
+        .article-meta {
+            font-size: 14px;
+            color: #777;
+            margin-bottom: 15px;
+        }
+
+        /* ---------- ARTICLE IMAGE ---------- */
+        .article-image-wrapper {
+            width: 100%;
+            overflow: hidden;
+            border-radius: 6px;
+            border: 1px solid #ddd;
+            margin-bottom: 20px;
+        }
+
+        .article-image-wrapper img {
+            width: 100%;
+            display: block;
+        }
+            /* Full screen layout */
+        .app-wrapper {
+        width: 100%;
+        max-width: 100%;
+        margin: 0;
+        padding: 0 8px;
+        }
+        /* ---------- FOOTER ---------- */
+        .footer {
+            text-align: center;
+            font-size: 13px;
+            color: #666;
+            padding: 15px;
+        }
+
+        @media (max-width: 768px) {
+            .article-title {
+                font-size: 22px;
+            }
+            .header-title {
+                font-size: 18px;
+            }
+        }
+    </style>
+</head>
+<body class="mt-3">
+    <div class="app-wrapper">
+
+    <!-- ===== HEADER ===== -->
+    <div class="app-header">
+        <a href="/"><img src="/static/logo.png" style="max-height: 80px; width:80;"></a>
+
+        <div class="header-actions">
+        <a href="/about" class="btn btn-info">About</a>
+        <a href="/contact" class="btn btn-info">Contact</a>
+        <a href="/privacy" class="btn btn-info">Privacy</a>
+        </div>
+    </div>
+
+    <!-- ===== ARTICLE ===== -->
+    <div class="article-wrapper">
+        <div class="article-title">{{ article.title }}
+            <button id="downloadBtn" class="float-right-button" style="margin-left: 10px; ">Download Image</button>
+        </div>
+
+        <div class="article-meta">
+            Date: {{ date }} |
+            Article No: {{ article_no }}
+        </div>
+
+        <div class="article-image-wrapper">
+            <img src="/static/logo.png" alt="Loading..." id="loadingImage" style="max-width:100%; display:block; margin:auto;">
+            <img 
+                src="/article-image/{{ date }}/{{ article_no }}" 
+                alt="{{ article.title }}"
+                style="max-width:100%; display:block; margin:auto;"
+            >
+        </div>
+    </div>
+
+    <!-- ===== FOOTER ===== -->
+    <div class="footer">
+        <p>© {{ date[:4] }} Daink Aakarshan. All rights reserved.</p>
+    </div>
+
+</body>
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            const btn = document.getElementById('downloadBtn');
+            if (!btn) return;
+
+            const loadImage = (src) => new Promise((resolve, reject) => {
+                const img = new Image();
+                img.crossOrigin = 'anonymous';
+                img.onload = () => resolve(img);
+                img.onerror = () => reject(new Error('Failed to load ' + src));
+                img.src = src;
+            });
+
+            btn.addEventListener('click', async function () {
+                const headerLogo = document.querySelector('.app-header img');
+                const wrapper = document.querySelector('.article-image-wrapper');
+                if (!headerLogo || !wrapper) {
+                    alert('Images not found on page.');
+                    return;
+                }
+                const imgs = wrapper.querySelectorAll('img');
+                const articleImgEl = imgs[imgs.length - 1];
+                if (!articleImgEl) {
+                    alert('Article image not found.');
+                    return;
+                }
+
+                try {
+                    const [logoImg, articleImg] = await Promise.all([
+                        loadImage(headerLogo.src),
+                        loadImage(articleImgEl.src)
+                    ]);
+
+                    const maxWidth = Math.max(logoImg.naturalWidth, articleImg.naturalWidth);
+                    const logoH = Math.round(logoImg.naturalHeight * (maxWidth / logoImg.naturalWidth));
+                    const articleH = Math.round(articleImg.naturalHeight * (maxWidth / articleImg.naturalWidth));
+                    const padding = 20;
+
+                    const canvas = document.createElement('canvas');
+                    canvas.width = maxWidth;
+                    canvas.height = logoH + articleH + padding * 3;
+                    const ctx = canvas.getContext('2d');
+                    ctx.fillStyle = '#fff';
+                    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+                    // Draw logo at the top
+                    ctx.drawImage(logoImg, 0, padding, maxWidth, logoH);
+
+                    // Draw article image below
+                    const articleY = padding + logoH + padding;
+                    ctx.drawImage(articleImg, 0, articleY, maxWidth, articleH);
+
+                    const link = document.createElement('a');
+                    const filename = ("{{ date }}" || 'article') + '_' + ("{{ article_no }}" || '0') + '.png';
+                    link.download = filename;
+                    link.href = canvas.toDataURL('image/png');
+                    document.body.appendChild(link);
+                    link.click();
+                    link.remove();
+
+                } catch (err) {
+                    console.error(err);
+                    alert('Could not create combined image. Make sure both images are accessible.');
+                }
+            });
+        });
+    </script>
+</html>
