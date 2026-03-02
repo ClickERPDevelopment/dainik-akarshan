@@ -345,6 +345,33 @@ def pdf_to_images(pdf_path, output_folder):
 
     doc.close()
 
+def generate_share_thumbnail(pages_folder, date_str):
+    """Generate a landscape 2:1 thumbnail of page 1 for WhatsApp sharing"""
+    thumb_path = os.path.join("static", date_str, f"share_{date_str}.jpg")
+    
+    # Already generated, skip
+    if os.path.exists(thumb_path):
+        return f"/static/{date_str}/share_{date_str}.jpg"
+    
+    page1_path = os.path.join(pages_folder, "page_1.jpg")
+    if not os.path.exists(page1_path):
+        return None
+
+    try:
+        os.makedirs(os.path.join("static", date_str), exist_ok=True)
+        img = Image.open(page1_path)
+        w, h = img.size
+        # Crop top 50% of page → landscape 2:1 ratio
+        crop_height = w // 2
+        cropped = img.crop((0, 0, w, crop_height))
+        cropped = cropped.resize((876, 438), Image.LANCZOS)
+        cropped.save(thumb_path, "JPEG", quality=85)
+        print(f"✅ Share thumbnail generated: {thumb_path}")
+        return f"/static/{date_str}/share_{date_str}.jpg"
+    except Exception as e:
+        print(f"❌ Error generating share thumbnail: {e}")
+        return None
+    
 def login_required(f):
     @wraps(f)
     def decorated_function(*args, **kwargs):
@@ -463,7 +490,11 @@ def home():
 
     # ---------------- MAIN VIEW IMAGE ----------------
     img_path = f"/static/pages/{selected_date.strftime('%Y-%m-%d')}/{existing_pages[page_no-1]}"
-
+    # Generate share thumbnail for WhatsApp
+    share_thumb = generate_share_thumbnail(
+        pages_folder,
+        selected_date.strftime('%Y-%m-%d')
+    )
     # ---------------- THUMBS ----------------
     thumbs_folder = os.path.join(pages_folder, "thumbs")
     os.makedirs(thumbs_folder, exist_ok=True)
@@ -507,6 +538,7 @@ def home():
         total_pages=total_pages,
         page_no=page_no,
         img_path=img_path,
+        share_thumb=share_thumb, 
         pdf_name=pdf_filename,
         thumbs=thumbs,
         page_articles=page_articles,
