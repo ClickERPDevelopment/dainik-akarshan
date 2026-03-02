@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <title>दैनिक आकर्शण: {{ article.title }}</title>
+    <title>दैनिक आकर्षण: {{ article.title }}</title>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
     <style>
@@ -182,7 +182,8 @@
 
                     const canvas = document.createElement('canvas');
                     canvas.width = maxWidth;
-                    canvas.height = logoH + articleH + padding * 3;
+                    const textHeight = 60; // space for date text
+                    canvas.height = logoH + articleH + padding * 3 + textHeight;
                     const ctx = canvas.getContext('2d');
                     ctx.fillStyle = '#fff';
                     ctx.fillRect(0, 0, canvas.width, canvas.height);
@@ -193,6 +194,13 @@
                     // Draw article image below
                     const articleY = padding + logoH + padding;
                     ctx.drawImage(articleImg, 0, articleY, maxWidth, articleH);
+                    // Draw date text at bottom
+                    const textY = articleY + articleH + padding + 30;
+                    ctx.fillStyle = '#000';
+                    ctx.font = 'bold 32px Segoe UI';
+                    ctx.textAlign = 'center';
+                    const dateText = "दैनिक आकर्षण: {{ date }}";
+                    ctx.fillText(dateText, canvas.width / 2, textY);
 
                     const link = document.createElement('a');
                     const filename = ("{{ date }}" || 'article') + '_' + ("{{ article_no }}" || '0') + '.png';
