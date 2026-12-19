@@ -11,8 +11,8 @@ app = Flask(__name__)
 app.secret_key = os.getenv("SECRET_KEY", "dev-only-change-me")
 
 # Supabase Configuration
-#SUPABASE_URL = "https://jatkjxgaectvelgpdknt.supabase.co"
-SUPABASE_URL = "https://jytcjobmredpfekmlwvu.supabase.co"
+SUPABASE_URL = "https://jatkjxgaectvelgpdknt.supabase.co"
+#SUPABASE_URL = "https://jytcjobmredpfekmlwvu.supabase.co"
 SUPABASE_SERVICE_KEY = os.getenv("SUPABASE_SERVICE_KEY")
 
 BUCKET_NAME = "enewspaper"
