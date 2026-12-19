@@ -1,14 +1,14 @@
 from flask import Flask, render_template, request, send_file,  redirect, url_for, session, flash
 import os, requests, shutil, io
 from datetime import date, datetime, timedelta
-import fitz  # PyMuPDF
+import pymupdf as fitz
 from functools import wraps
 from PIL import Image
 import json
 from supabase import create_client
 
 app = Flask(__name__)
-app.secret_key = "kya-developer-benega-re-tu-!!!"
+app.secret_key = os.getenv("SECRET_KEY", "dev-only-change-me")
 
 # Supabase Configuration
 SUPABASE_URL = "https://jytcjobmredpfekmlwvu.supabase.co"
@@ -16,7 +16,7 @@ SUPABASE_SERVICE_KEY = os.getenv("SUPABASE_SERVICE_KEY")
 
 BUCKET_NAME = "enewspaper"
 ARTICLES_FILE = "articles.json"
-supabase = create_client(SUPABASE_URL, SUPABASE_SERVICE_KEY)
+supabase = create_client(SUPABASE_URL, SUPABASE_SERVICE_KEY) if SUPABASE_SERVICE_KEY else None
 
 CACHE_FOLDER = "pdf_cache"
 VISIT_FILE = "visit_counts.json"
@@ -49,6 +49,9 @@ def load_visits():
 @app.route("/admin/sync-articles", methods=["POST"])
 def sync_articles_to_supabase():
     try:
+        if supabase is None:
+            return {"status": "error", "message": "Supabase is not configured"}, 503
+
         with open(ARTICLES_FILE, "rb") as f:
             payload = f.read()
 
@@ -58,11 +61,11 @@ def sync_articles_to_supabase():
             {"content-type": "application/json", "x-upsert": "true"}
         )
 
-        print("☁️ Supabase backup updated")
+        print("Supabase backup updated")
         return {"status": "ok"}
 
     except Exception as e:
-        print("❌ Supabase backup failed:", e)
+        print("Supabase backup failed:", e)
         return {"status": "error"}, 500
         
 def load_articles():
@@ -75,7 +78,7 @@ def load_articles():
 def save_articles(data):
     with open(ARTICLES_FILE, "w", encoding="utf-8") as f:
         json.dump(data, f, indent=2)
-    print("✅ articles.json saved locally")
+    print("articles.json saved locally")
         
 def get_next_article_id(date):
     data = load_articles()
@@ -86,12 +89,16 @@ def get_next_article_id(date):
 
 def restore_articles_from_supabase():
     try:
+        if supabase is None:
+            print("Supabase is not configured, using local articles")
+            return
+
         res = supabase.storage.from_(BUCKET_NAME).download(ARTICLES_FILE)
         with open(ARTICLES_FILE, "wb") as f:
             f.write(res)
-        print("☁️ articles.json restored from Supabase")
+        print("articles.json restored from Supabase")
     except:
-        print("⚠️ No Supabase backup found, using local file")
+        print("No Supabase backup found, using local file")
         
 def save_visits(data):
     """Save visit counts to JSON file"""
@@ -116,6 +123,8 @@ def verify_user(username, password):
     try:
         if not username or not password:
             return False, "Username and password are required"
+        if not SUPABASE_SERVICE_KEY:
+            return False, "Supabase is not configured"
 
         url = f"{SUPABASE_URL}/rest/v1/User"
         headers = {
@@ -283,6 +292,9 @@ def download_pdf(pdf_url, cache_path):
 def upload_to_supabase(file_data, filename):
     """Upload PDF to Supabase Storage"""
     try:
+        if not SUPABASE_SERVICE_KEY:
+            return False, "Supabase is not configured"
+
         check_url = f"{SUPABASE_URL}/storage/v1/object/{BUCKET_NAME}/{filename}"
         headers = {
             "Authorization": f"Bearer {SUPABASE_SERVICE_KEY}",
@@ -316,6 +328,9 @@ def upload_to_supabase(file_data, filename):
 def delete_from_supabase(filename):
     """Delete PDF from Supabase Storage"""
     try:
+        if not SUPABASE_SERVICE_KEY:
+            return False, "Supabase is not configured"
+
         url = f"{SUPABASE_URL}/storage/v1/object/{BUCKET_NAME}/{filename}"
         headers = {
             "Authorization": f"Bearer {SUPABASE_SERVICE_KEY}",
@@ -366,10 +381,10 @@ def generate_share_thumbnail(pages_folder, date_str):
         cropped = img.crop((0, 0, w, crop_height))
         cropped = cropped.resize((876, 438), Image.LANCZOS)
         cropped.save(thumb_path, "JPEG", quality=85)
-        print(f"✅ Share thumbnail generated: {thumb_path}")
+        print(f"Share thumbnail generated: {thumb_path}")
         return f"/static/{date_str}/share_{date_str}.jpg"
     except Exception as e:
-        print(f"❌ Error generating share thumbnail: {e}")
+        print(f"Error generating share thumbnail: {e}")
         return None
     
 def login_required(f):
@@ -485,7 +500,10 @@ def home():
     total_pages = len(existing_pages)
 
     # ---------------- PAGE SELECTION ----------------
-    page_no = int(request.args.get("page", 1))
+    try:
+        page_no = int(request.args.get("page", 1))
+    except (TypeError, ValueError):
+        page_no = 1
     page_no = max(1, min(page_no, total_pages))
 
     # ---------------- MAIN VIEW IMAGE ----------------
@@ -721,7 +739,8 @@ def download(date_str):
         # Download if not cached
         if not os.path.exists(cache_path):
             pdf_url = get_pdf_url(file_date)
-            download_pdf(pdf_url, cache_path)
+            if not download_pdf(pdf_url, cache_path):
+                return "PDF not found", 404
         
         return send_file(cache_path, as_attachment=True, download_name=pdf_filename)
     except Exception as e:
@@ -751,7 +770,11 @@ def check_date(date_str):
 @app.route("/admin/manage/<date>")
 @login_required
 def admin_manage(date):
-    page = int(request.args.get("page", 1))
+    try:
+        page = int(request.args.get("page", 1))
+    except (TypeError, ValueError):
+        page = 1
+    page = max(1, page)
     page_image = f"/static/pages/{date}/page_{page}.jpg"
 
     data = load_articles()
@@ -768,6 +791,9 @@ def admin_manage(date):
 @app.route("/article/<date>/<article_no>")
 def view_article_page(date, article_no):
     data = load_articles()
+    if date not in data or article_no not in data[date]:
+        return "Article not found", 404
+
     article = data[date][article_no]
 
     return render_template(
