@@ -401,7 +401,7 @@ restore_articles_from_supabase()
 # Cache available dates
 print("Scanning for available newspapers...")
 end_date = date.today()
-start_date = end_date - timedelta(days=30)
+start_date = end_date - timedelta(days=5)
 available_dates = get_available_dates(start_date, end_date)
 print(f"Found {len(available_dates)} newspapers")
 
